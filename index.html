@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>바다 항해 퀴즈 모험</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --deep-sea:#0B3D5C;
+    --mid-sea:#146C94;
+    --wave:#19A7CE;
+    --sand:#F6E7C9;
+    --coral:#FF6B4A;
+    --gold:#FFC857;
+    --leaf:#2E8B57;
+    --ink:#0A2A3C;
+    --white:#FFFDF7;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;height:100%;
+    font-family:'Gowun Dodum', sans-serif;
+    background:linear-gradient(180deg,#0B3D5C 0%, #146C94 45%, #19A7CE 100%);
+    color:var(--white);
+    overflow-x:hidden;
+  }
+  h1,h2,h3,.jua{font-family:'Jua', sans-serif;}
+
+  #stage{
+    position:relative;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:24px 16px 60px;
+  }
+
+  /* ---------- 배경 파도 ---------- */
+  .wave-bg{
+    position:fixed; left:0; right:0; bottom:0; width:100%; height:220px;
+    z-index:0; pointer-events:none; opacity:0.55;
+  }
+  .stars{
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+  }
+  .star{
+    position:absolute; width:3px; height:3px; background:#fff; border-radius:50%;
+    opacity:0.5; animation:twinkle 3s infinite ease-in-out;
+  }
+  @keyframes twinkle{0%,100%{opacity:.2}50%{opacity:.9}}
+
+  /* ---------- 헤더 ---------- */
+  .title-wrap{
+    text-align:center; z-index:2; margin-bottom:8px;
+  }
+  .title-wrap h1{
+    font-size:clamp(22px,5vw,36px);
+    color:var(--gold);
+    text-shadow:2px 2px 0 var(--ink), 0 0 20px rgba(255,200,87,.5);
+    margin:6px 0 2px;
+  }
+  .subtitle{
+    font-size:14px; opacity:.85; margin-bottom:4px;
+  }
+
+  /* ---------- 캐릭터 ---------- */
+  .char-row{
+    display:flex; align-items:flex-end; gap:14px; z-index:2; margin:8px 0 6px;
+  }
+  .speech-bubble{
+    background:var(--white); color:var(--ink);
+    border-radius:18px; padding:10px 16px; position:relative;
+    font-size:14px; max-width:260px; box-shadow:0 6px 0 rgba(0,0,0,.12);
+    font-family:'Gowun Dodum', sans-serif;
+  }
+  .speech-bubble:after{
+    content:''; position:absolute; left:-10px; bottom:14px;
+    border:10px solid transparent; border-right-color:var(--white);
+  }
+
+  /* ---------- 카드형 패널 (섬/퀴즈) ---------- */
+  .panel{
+    background:rgba(255,255,255,0.08);
+    border:2px solid rgba(255,255,255,.25);
+    backdrop-filter:blur(6px);
+    border-radius:22px;
+    padding:22px;
+    width:100%; max-width:640px;
+    z-index:2;
+    box-shadow:0 10px 30px rgba(0,0,0,.25);
+  }
+
+  /* ---------- 진행 지도 ---------- */
+  .map-wrap{
+    display:flex; align-items:center; justify-content:space-between;
+    gap:6px; margin:18px 0 26px; position:relative; width:100%; max-width:680px;
+    padding:0 6px;
+  }
+  .map-line{
+    position:absolute; top:26px; left:20px; right:20px; height:4px;
+    background:repeating-linear-gradient(90deg, rgba(255,255,255,.5) 0 8px, transparent 8px 16px);
+    z-index:0;
+  }
+  .island{
+    position:relative; z-index:1; display:flex; flex-direction:column; align-items:center;
+    width:64px; flex-shrink:0;
+  }
+  .island .dot{
+    width:52px; height:52px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #6FCF97, #2E8B57);
+    display:flex; align-items:center; justify-content:center;
+    font-size:22px; border:3px solid rgba(255,255,255,.5);
+    box-shadow:0 4px 10px rgba(0,0,0,.3);
+    transition:transform .25s ease;
+  }
+  .island.done .dot{ background:radial-gradient(circle at 35% 30%, var(--gold), #C98A1B); border-color:#fff;}
+  .island.current .dot{ transform:scale(1.2); box-shadow:0 0 0 6px rgba(255,200,87,.35);}
+  .island.locked .dot{ opacity:.4; }
+  .island .label{ font-size:10px; margin-top:6px; text-align:center; line-height:1.2; opacity:.9;}
+  .boat{
+    position:absolute; top:-30px; font-size:26px;
+    transition:left .6s ease;
+    filter:drop-shadow(0 3px 4px rgba(0,0,0,.4));
+  }
+
+  /* ---------- 퀴즈 ---------- */
+  .qmeta{
+    display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;
+    font-size:13px; opacity:.85;
+  }
+  .gem-count{ display:flex; align-items:center; gap:4px; color:var(--gold); font-weight:bold;}
+  .q-text{
+    font-size:18px; line-height:1.5; margin:10px 0 18px; color:var(--white);
+    background:rgba(0,0,0,.15); padding:14px 16px; border-radius:14px;
+  }
+  .options{ display:flex; flex-direction:column; gap:10px; }
+  .opt-btn{
+    text-align:left; padding:13px 16px; border-radius:14px; border:2px solid rgba(255,255,255,.35);
+    background:rgba(255,255,255,.08); color:var(--white); font-size:15px; cursor:pointer;
+    font-family:'Gowun Dodum', sans-serif;
+    transition:all .15s ease;
+  }
+  .opt-btn:hover:not(:disabled){ background:rgba(255,255,255,.2); transform:translateX(3px);}
+  .opt-btn:disabled{ cursor:default; }
+  .opt-btn.correct{ background:#2E8B57; border-color:#7CFC98; }
+  .opt-btn.wrong{ background:#B23A48; border-color:#FF9AA6; }
+
+  .feedback{
+    margin-top:14px; padding:12px 14px; border-radius:12px; font-size:14px;
+    display:none; line-height:1.5;
+  }
+  .feedback.show{ display:block; }
+  .feedback.good{ background:rgba(46,139,87,.35); border:1px solid #7CFC98; }
+  .feedback.bad{ background:rgba(178,58,72,.35); border:1px solid #FF9AA6; }
+
+  .nav-row{ display:flex; justify-content:flex-end; margin-top:16px; }
+  .btn{
+    font-family:'Jua', sans-serif;
+    background:var(--coral); color:#fff; border:none; padding:12px 22px;
+    border-radius:30px; font-size:15px; cursor:pointer; box-shadow:0 5px 0 #C74A32;
+    transition:transform .1s ease;
+  }
+  .btn:active{ transform:translateY(3px); box-shadow:0 2px 0 #C74A32;}
+  .btn.secondary{ background:var(--mid-sea); box-shadow:0 5px 0 #0B3D5C;}
+  .btn:disabled{ opacity:.4; cursor:default; box-shadow:none; }
+
+  /* ---------- 시작/결과 화면 ---------- */
+  .center-screen{ text-align:center; }
+  .big-emoji{ font-size:64px; margin:10px 0; }
+  .hearts{ font-size:20px; letter-spacing:4px; }
+
+  .hidden{ display:none !important; }
+
+  footer.note{
+    margin-top:20px; font-size:11px; opacity:.55; text-align:center; max-width:520px; z-index:2;
+  }
+
+  @media (max-width:480px){
+    .island{ width:46px; }
+    .island .dot{ width:40px; height:40px; font-size:17px;}
+    .island .label{ font-size:8.5px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+<svg class="wave-bg" viewBox="0 0 1440 220" preserveAspectRatio="none">
+  <path fill="#0B3D5C" opacity="0.6" d="M0,120 C240,180 480,60 720,110 C960,160 1200,80 1440,130 L1440,220 L0,220 Z"></path>
+  <path fill="#146C94" opacity="0.7" d="M0,150 C240,90 480,190 720,140 C960,90 1200,170 1440,120 L1440,220 L0,220 Z"></path>
+</svg>
+
+<div id="stage">
+
+  <div class="title-wrap">
+    <div style="font-size:12px; letter-spacing:2px; color:var(--gold);">SOCIAL STUDIES · 2단원</div>
+    <h1>🌊 바다 항해 퀴즈 모험 🌺</h1>
+    <div class="subtitle">기후와 인구, 7개의 섬을 항해하며 완성해보자!</div>
+  </div>
+
+  <!-- 캐릭터 대사 -->
+  <div class="char-row" id="charRow">
+    <div style="font-size:46px;">🧭</div>
+    <div class="speech-bubble" id="speech">안녕! 나는 항해자 <b>아리</b>야. 내 파도 정령 친구 <b>모루</b>랑 같이 7개의 섬을 돌면서
+      기후와 인구 이야기를 함께 알아보자! 준비됐어?</div>
+  </div>
+
+  <!-- 진행 지도 -->
+  <div class="map-wrap" id="mapWrap">
+    <div class="map-line"></div>
+    <!-- islands injected by JS -->
+  </div>
+
+  <!-- 메인 패널 -->
+  <div class="panel" id="mainPanel"></div>
+
+  <footer class="note">※ 이 게임은 원작 애니메이션 캐릭터가 아닌, 이 게임만을 위한 오리지널 캐릭터(아리·모루)로 구성되어 있어요.</footer>
+</div>
+
+<script>
+/* ---------------- 배경 별 ---------------- */
+const starsEl = document.getElementById('stars');
+for(let i=0;i<40;i++){
+  const s=document.createElement('div');
+  s.className='star';
+  s.style.left=Math.random()*100+'%';
+  s.style.top=Math.random()*60+'%';
+  s.style.animationDelay=(Math.random()*3)+'s';
+  starsEl.appendChild(s);
+}
+
+/* ---------------- 데이터 ---------------- */
+const ISLANDS = [
+  {id:0, icon:'🌤️', label:'기후의 섬'},
+  {id:1, icon:'🍂', label:'사계절의 섬'},
+  {id:2, icon:'🌪️', label:'자연재해의 섬'},
+  {id:3, icon:'🌡️', label:'기후변화의 섬'},
+  {id:4, icon:'🏘️', label:'인구분포의 섬'},
+  {id:5, icon:'🏙️', label:'불균형의 섬'},
+  {id:6, icon:'💡', label:'해결의 섬'},
+];
+
+const QUESTIONS = [
+  // 0. 기후
+  [
+    {q:'짧은 시간 동안의 대기 상태를 뜻하는 말은 무엇일까?', o:['기후','날씨','계절','강수'], a:1,
+      exp:'날씨는 짧은 시간 동안의 대기 상태, 기후는 오랜 기간 한 지역에서 나타나는 평균적인 대기 상태야!'},
+    {q:'기후를 구성하는 3가지 요소가 아닌 것은?', o:['기온','강수','바람','인구'], a:3,
+      exp:'기후의 3요소는 기온, 강수, 바람이야. 인구는 기후 요소가 아니라 사람 수를 말해!'},
+    {q:'기후는 사람들의 생활에 어떤 영향을 줄까?', o:['의식주와 산업 발전에 영향을 준다','아무 영향도 없다','날씨에만 영향을 준다','인구수만 결정한다'], a:0,
+      exp:'기후는 옷·음식·집(의식주)뿐 아니라 산업 발전에도 큰 영향을 줘.'},
+  ],
+  // 1. 계절별 기후
+  [
+    {q:'여름에 덥고 습한 바람은 어느 쪽에서 불어올까?', o:['북서쪽','남쪽','동쪽','북쪽'], a:1,
+      exp:'여름에는 남쪽에서 덥고 습한 바람이, 겨울에는 북서쪽에서 차고 건조한 바람이 불어와.'},
+    {q:'지도에서 기온이 같은 곳을 연결한 선을 무엇이라고 할까?', o:['등온선','등고선','경계선','기압선'], a:0,
+      exp:'기온이 같은 지점을 연결한 선이 등온선이야!'},
+    {q:'우리나라 연 강수량은 대체로 어느 방향으로 갈수록 많아질까?', o:['북쪽','남쪽','서쪽','동쪽'], a:1,
+      exp:'연 강수량은 대체로 남쪽으로 갈수록 많아지고, 여름에 특히 많이 내려.'},
+    {q:'연 강수량의 절반 이상이 내리는 계절은?', o:['봄','여름','가을','겨울'], a:1,
+      exp:'여름 한 철에 일 년 강수량의 절반 이상이 집중돼서 내려!'},
+  ],
+  // 2. 자연재해
+  [
+    {q:'중국이나 몽골 사막의 모래먼지가 바람 타고 날아오는 봄철 현상은?', o:['황사','한파','폭설','태풍'], a:0,
+      exp:'황사는 봄철 중국·몽골 사막의 모래먼지가 날아와 가라앉는 현상이야.'},
+    {q:'대체로 남서쪽에서 북동쪽으로 이동하며 강한 비바람을 몰고 오는 것은?', o:['한파','태풍','가뭄','황사'], a:1,
+      exp:'태풍은 여름~초가을에 남서쪽에서 북동쪽으로 이동하며 많은 비와 강한 바람을 가져와.'},
+    {q:'짧은 시간 동안 눈이 많이 내리는 겨울철 현상을 무엇이라 할까?', o:['한파','폭설','호우','홍수'], a:1,
+      exp:'폭설(대설)은 짧은 시간에 눈이 많이 내리는 현상이야.'},
+    {q:'자연재해를 주의시키기 위해 미리 제공하는 정보는?', o:['긴급재난문자만 해당','기상특보','일기예보 앱','뉴스 속보만 해당'], a:1,
+      exp:'기상특보와 긴급재난문자로 자연재해에 대비하라고 안내해줘.'},
+  ],
+  // 3. 기후변화
+  [
+    {q:'기후 변화의 가장 큰 원인은 무엇일까?', o:['화산 폭발','인간 활동으로 인한 지구온난화','태양의 크기 변화','달의 움직임'], a:1,
+      exp:'인간 활동으로 지구온난화가 심해지면서 기후 변화가 빨라지고 있어.'},
+    {q:'기후 변화로 어떤 계절이 길어지고 있을까?', o:['봄이 길어짐','여름이 길어짐','가을이 길어짐','겨울이 길어짐'], a:1,
+      exp:'기후 변화로 여름은 길어지고 겨울은 짧아지고 있어.'},
+    {q:'2015년 세계가 기후변화 대응을 위해 채택한 것은?', o:['교토의정서','파리협정','런던조약','제네바협약'], a:1,
+      exp:'2015년 파리협정을 통해 세계 여러 나라가 기후변화 대응에 힘을 모으기로 했어.'},
+  ],
+  // 4. 인구분포
+  [
+    {q:'일정한 넓이(1㎢) 안에 사는 사람 수를 무엇이라 할까?', o:['인구밀도','인구분포','인구구조','인구이동'], a:0,
+      exp:'인구밀도는 일정한 넓이 안에 사는 사람 수를 뜻해.'},
+    {q:'1950~1960년대 우리나라 인구는 주로 어떤 환경의 영향을 받았을까?', o:['인문환경','자연환경','디지털환경','교통환경'], a:1,
+      exp:'벼농사 중심 농업사회였기 때문에 기후가 온화하고 평야가 발달한 남서쪽에 인구가 많이 분포했어.'},
+    {q:'1960년대 이후 인구 분포에 큰 영향을 준 것은?', o:['자연환경','일자리·교통 등 인문환경','기온 변화','강수량 변화'], a:1,
+      exp:'산업화로 도시가 발달하면서 일자리·교통 같은 인문환경의 영향이 커졌어.'},
+  ],
+  // 5. 인구 불균형
+  [
+    {q:'오늘날 우리나라 인구의 절반 정도가 집중된 곳은?', o:['영남권','수도권','호남권','제주권'], a:1,
+      exp:'수도권(서울, 인천, 경기)에 우리나라 인구의 절반 정도가 집중되어 있어.'},
+    {q:'일자리가 풍부한 수도권에는 어떤 연령층 비율이 높을까?', o:['유소년층','청장년층','노년층','전 연령 동일'], a:1,
+      exp:'수도권은 청장년층(15~64세) 비율이 높고, 비수도권은 노년층 비율이 높아.'},
+    {q:'인구가 감소하는 비수도권에서 신선 식품 구하기 어려운 현상을 무엇이라 할까?', o:['식품사막','빈집문제','폐교현상','인구절벽'], a:0,
+      exp:'식품사막은 신선 식품을 손쉽게 구할 수 없는 지역을 뜻해.'},
+    {q:'인구가 집중하는 수도권에서 나타나는 문제가 아닌 것은?', o:['주택 부족','교통 혼잡','빈집과 폐교 증가','환경 문제'], a:2,
+      exp:'빈집과 폐교는 오히려 인구가 감소하는 비수도권에서 나타나는 문제야.'},
+  ],
+  // 6. 해결 노력
+  [
+    {q:'수도권 공공기관을 지방으로 옮기고 일자리를 늘리기 위해 조성한 도시는?', o:['혁신도시','신도시','자유도시','스마트도시'], a:0,
+      exp:'공공기관의 지방 이전과 혁신도시 조성으로 비수도권 일자리를 늘리려 하고 있어.'},
+    {q:'고향이나 관심 지역에 기부해 균형 발전을 돕는 제도는?', o:['지역사랑상품권','고향사랑기부제','청년희망적금','국토균형세'], a:1,
+      exp:'고향사랑기부제는 관심 지역에 기부하여 균형 발전을 유도하는 제도야.'},
+    {q:'인구 감소 지역을 관광지로 활성화하려고 발급하는 것은?', o:['디지털 관광 주민증','청년 마을 카드','지역 상품권','귀촌 지원증'], a:0,
+      exp:'디지털 관광 주민증을 발급해서 인구 감소 지역을 관광으로 활성화하려 노력해.'},
+  ],
+];
+
+/* ---------------- 상태 ---------------- */
+let state = {
+  screen:'intro', // intro, island, result
+  islandIdx:0,
+  qIdx:0,
+  answered:false,
+  gems:0,
+  totalQ: QUESTIONS.reduce((s,arr)=>s+arr.length,0),
+  correctCount:0,
+  islandStatus: ISLANDS.map((_,i)=> i===0?'current':'locked'),
+};
+
+const mainPanel = document.getElementById('mainPanel');
+const speech = document.getElementById('speech');
+const mapWrap = document.getElementById('mapWrap');
+
+function renderMap(){
+  // remove old islands (keep line)
+  [...mapWrap.querySelectorAll('.island')].forEach(el=>el.remove());
+  const oldBoat = mapWrap.querySelector('.boat');
+  if(oldBoat) oldBoat.remove();
+
+  ISLANDS.forEach((isl,i)=>{
+    const div=document.createElement('div');
+    div.className='island '+state.islandStatus[i];
+    div.innerHTML = `<div class="dot">${isl.icon}</div><div class="label">${isl.label}</div>`;
+    mapWrap.appendChild(div);
+  });
+
+  // boat position
+  const boat=document.createElement('div');
+  boat.className='boat jua';
+  boat.textContent='⛵';
+  const pct = (state.islandIdx/(ISLANDS.length-1))*100;
+  boat.style.left = `calc(${pct}% - 10px)`;
+  mapWrap.appendChild(boat);
+}
+
+function setSpeech(text){
+  speech.innerHTML = text;
+}
+
+function renderIntro(){
+  setSpeech('안녕! 나는 항해자 <b>아리</b>야. 파도 정령 친구 <b>모루</b>랑 같이 7개의 섬을 돌면서 기후와 인구 이야기를 알아보자! 준비됐어?');
+  mainPanel.innerHTML = `
+    <div class="center-screen">
+      <div class="big-emoji">🗺️🌺</div>
+      <h2 class="jua" style="color:var(--gold)">사회 2단원 항해를 시작해볼까?</h2>
+      <p style="opacity:.9; font-size:14px; line-height:1.6;">
+        총 ${state.totalQ}개의 문제가 7개의 섬에 나뉘어 있어요.<br>
+        문제를 맞히면 보석 💎을 얻고 배가 다음 섬으로 나아가요!
+      </p>
+      <button class="btn" id="startBtn">항해 시작하기 ⛵</button>
+    </div>
+  `;
+  document.getElementById('startBtn').onclick = ()=>{
+    state.screen='island';
+    state.islandIdx=0; state.qIdx=0;
+    renderAll();
+  };
+}
+
+function renderIsland(){
+  const isl = ISLANDS[state.islandIdx];
+  const qs = QUESTIONS[state.islandIdx];
+  const q = qs[state.qIdx];
+
+  setSpeech(`${isl.icon} <b>${isl.label}</b>에 도착했어! 모루가 문제를 냈어, 함께 풀어보자.`);
+
+  mainPanel.innerHTML = `
+    <div class="qmeta">
+      <div>${isl.label} · 문제 ${state.qIdx+1} / ${qs.length}</div>
+      <div class="gem-count">💎 ${state.gems}</div>
+    </div>
+    <div class="q-text">${q.q}</div>
+    <div class="options" id="optsWrap"></div>
+    <div class="feedback" id="feedback"></div>
+    <div class="nav-row">
+      <button class="btn secondary hidden" id="nextBtn">다음으로 ➜</button>
+    </div>
+  `;
+
+  const optsWrap = document.getElementById('optsWrap');
+  q.o.forEach((optText, idx)=>{
+    const b=document.createElement('button');
+    b.className='opt-btn';
+    b.textContent = optText;
+    b.onclick = ()=> selectOption(idx);
+    optsWrap.appendChild(b);
+  });
+}
+
+function selectOption(idx){
+  if(state.answered) return;
+  state.answered = true;
+  const isl = ISLANDS[state.islandIdx];
+  const qs = QUESTIONS[state.islandIdx];
+  const q = qs[state.qIdx];
+  const buttons = document.querySelectorAll('.opt-btn');
+  buttons.forEach((b,i)=>{
+    b.disabled = true;
+    if(i===q.a) b.classList.add('correct');
+    if(i===idx && idx!==q.a) b.classList.add('wrong');
+  });
+
+  const fb = document.getElementById('feedback');
+  fb.classList.add('show');
+  if(idx===q.a){
+    state.gems++;
+    state.correctCount++;
+    fb.classList.add('good');
+    fb.innerHTML = `✅ <b>정답이야!</b> ${q.exp}`;
+    setSpeech('와, 정답이야! 모루가 반짝반짝 빛나고 있어 💎');
+  } else {
+    fb.classList.add('bad');
+    fb.innerHTML = `❌ <b>다시 생각해보자!</b> ${q.exp}`;
+    setSpeech('괜찮아, 다음엔 맞힐 수 있어! 설명을 잘 읽어보자.');
+  }
+
+  document.getElementById('nextBtn').classList.remove('hidden');
+  document.getElementById('nextBtn').onclick = goNext;
+}
+
+function goNext(){
+  const qs = QUESTIONS[state.islandIdx];
+  state.answered = false;
+
+  if(state.qIdx < qs.length-1){
+    state.qIdx++;
+    renderAll();
+  } else {
+    // island complete
+    state.islandStatus[state.islandIdx] = 'done';
+    if(state.islandIdx < ISLANDS.length-1){
+      state.islandIdx++;
+      state.qIdx=0;
+      state.islandStatus[state.islandIdx] = 'current';
+      renderIslandComplete();
+    } else {
+      state.screen='result';
+      renderAll();
+    }
+  }
+}
+
+function renderIslandComplete(){
+  renderMap();
+  const prevIsl = ISLANDS[state.islandIdx-1];
+  const nextIsl = ISLANDS[state.islandIdx];
+  setSpeech(`${prevIsl.label} 통과! 다음은 ${nextIsl.icon} <b>${nextIsl.label}</b>로 가볼까?`);
+  mainPanel.innerHTML = `
+    <div class="center-screen">
+      <div class="big-emoji">🏝️✨</div>
+      <h2 class="jua" style="color:var(--gold)">${prevIsl.label} 클리어!</h2>
+      <p style="opacity:.9">현재 보석: 💎 ${state.gems}개</p>
+      <button class="btn" id="goNextIslandBtn">다음 섬으로 ⛵</button>
+    </div>
+  `;
+  document.getElementById('goNextIslandBtn').onclick = ()=>{
+    state.screen='island';
+    renderAll();
+  };
+}
+
+function renderResult(){
+  renderMap();
+  const ratio = state.correctCount/state.totalQ;
+  let title, msg, emoji;
+  if(ratio===1){ title='완벽한 항해사!'; msg='모든 문제를 다 맞혔어! 진짜 대단해 👏'; emoji='🏆'; }
+  else if(ratio>=0.7){ title='훌륭한 탐험가!'; msg='정말 잘했어! 조금만 더 복습하면 완벽할 거야.'; emoji='🌟'; }
+  else if(ratio>=0.4){ title='성장하는 항해사'; msg='잘 하고 있어! 틀린 부분을 다시 살펴보자.'; emoji='🌊'; }
+  else { title='다시 도전!'; msg='한 번 더 항해하면서 개념을 익혀보자!'; emoji='🧭'; }
+
+  setSpeech(`${emoji} ${msg}`);
+  mainPanel.innerHTML = `
+    <div class="center-screen">
+      <div class="big-emoji">${emoji}</div>
+      <h2 class="jua" style="color:var(--gold)">${title}</h2>
+      <p style="font-size:16px;">맞힌 문제: <b>${state.correctCount} / ${state.totalQ}</b></p>
+      <p style="font-size:16px;">모은 보석: 💎 <b>${state.gems}</b></p>
+      <p style="opacity:.85; font-size:14px; margin-top:10px;">${msg}</p>
+      <div style="display:flex; gap:10px; justify-content:center; margin-top:14px;">
+        <button class="btn" id="restartBtn">다시 항해하기 🔄</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('restartBtn').onclick = ()=>{
+    state = {
+      screen:'intro', islandIdx:0, qIdx:0, answered:false, gems:0,
+      totalQ: QUESTIONS.reduce((s,arr)=>s+arr.length,0),
+      correctCount:0,
+      islandStatus: ISLANDS.map((_,i)=> i===0?'current':'locked'),
+    };
+    renderAll();
+  };
+}
+
+function renderAll(){
+  renderMap();
+  if(state.screen==='intro') renderIntro();
+  else if(state.screen==='island') renderIsland();
+  else if(state.screen==='result') renderResult();
+}
+
+renderAll();
+</script>
+</body>
+</html>
